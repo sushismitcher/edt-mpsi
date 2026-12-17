@@ -2,11 +2,11 @@
 
 Run hourly by GitHub Actions. Each semester is its own spreadsheet; their links are the
 SOURCE_URL (S1) and SOURCE_URL_S2 secrets. Tab names differ between files ("LDD1 MPSI - 1"
-vs "LDD1 MPSI-1"), so tabs are matched with spaces ignored. Classes from both files are
-merged; the same class in both is kept once. Local test: python build.py s1.xlsx s2.xlsx
+vs "LDD1 MPSI-1"), so tabs are matched with spaces ignored. Each file covers its
+semester only: it stops at the Monday of the next file's first week. Local test: python build.py s1.xlsx s2.xlsx
 """
 import json, os, re, sys, urllib.request, zipfile, io
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from parse import parse
 
 GROUPS = {"1": "LDD1MPSI-1", "2": "LDD1MPSI-2"}
@@ -30,12 +30,20 @@ else:
 out = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "groups": {}}
 for key, want in GROUPS.items():
     seen = {}
+    # Files are in semester order. Each file only counts until the next one starts: S1's
+    # sheet runs into January with leftover text, S2's first week is the real one.
+    per_file = []
     for data in files:
         sheet = next((t for t in tabs(data) if t.replace(" ", "") == want), None)
-        if sheet is None:
-            print(f"warning: no tab like {want!r} in one file", file=sys.stderr)
-            continue
-        for c in parse(data, sheet):
+        per_file.append(parse(data, sheet) if sheet else [])
+    for i, classes in enumerate(per_file):
+        later = [c.start.date() for f in per_file[i + 1:] for c in f]
+        cutoff = min(later) if later else None
+        if cutoff:  # back to that week's Monday
+            cutoff -= timedelta(days=cutoff.weekday())
+        for c in classes:
+            if cutoff and c.start.date() >= cutoff:
+                continue
             seen[(c.start, c.title)] = {
                 "s": c.start.isoformat(timespec="minutes"), "e": c.end.isoformat(timespec="minutes"),
                 "t": c.title, "r": c.room, "x": c.cancelled}
