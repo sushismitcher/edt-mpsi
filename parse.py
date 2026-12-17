@@ -169,8 +169,13 @@ def parse(xlsx: bytes, sheet_name: str) -> list[Class]:
     # Top-left cell of each merge -> last column it covers. The other cells of a merge are
     # hidden in Excel but can still hold old text (Férié on 11 Nov hides a stale "Amphi
     # Calculus DD"), so they're skipped, not read.
+    def _spans_days(c1, c2):
+        return c1 in slots and c2 in slots and slots[c1][0] != slots[c2][0]
+
     merge_end = {(c1, r1): c2 for c1, r1, c2, r2 in merges}
-    hidden = {(c, r) for c1, r1, c2, r2 in merges
+    # A merge spanning several days is a banner ("Début S2", "VACANCES"): it doesn't hide
+    # the cells under it, which can be real classes (an exam on the Friday of "Début S2").
+    hidden = {(c, r) for c1, r1, c2, r2 in merges if not _spans_days(c1, c2)
               for c in range(c1, c2 + 1) for r in range(r1, r2 + 1)} - set(merge_end)
 
     classes = []
