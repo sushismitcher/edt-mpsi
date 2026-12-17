@@ -14,7 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python build.py
-        env: {SOURCE_URL: "${{ secrets.SOURCE_URL }}"}
+        env:
+          SOURCE_URL: "${{ secrets.SOURCE_URL }}"
+          SOURCE_URL_S2: "${{ secrets.SOURCE_URL_S2 }}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}

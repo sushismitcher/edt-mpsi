@@ -77,7 +77,7 @@ header h1 span{color:var(--muted);font-weight:500}
 <script>
 const DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
 const MON=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
-const EXAM=/^(EEF?|DS|ETP|TEST FINAL)\b/i;
+const EXAM=/^(EEF?|DS|ETP|TEST FINAL|Examens?|SESSION DE RATTRAPAGE)\b/i;
 const SUBJ=[[/analyse/i,"#2f6fdb"],[/alg[eè]bre/i,"#7c3aed"],[/prog/i,"#059669"],[/optique/i,"#d97706"],
   [/physique g/i,"#dc2626"],[/outils|ompp/i,"#0891b2"],[/interaction/i,"#db2777"],[/anglais/i,"#65a30d"]];
 let data=null,group=localStorage.getItem("g")||"1",monday=null;
