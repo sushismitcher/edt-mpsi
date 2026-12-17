@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EDT · LDD1 MPSI</title>
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232f6fdb'/><text x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='system-ui' font-weight='700'>E</text></svg>">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1b1c1f;--muted:#6b6e76;--faint:#9a9da4;--line:#e4e2dc;--accent:#2f6fdb;--exam:#c2410c;--r:14px;
+  color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--card:#1f2125;--text:#ececef;--muted:#a2a5ad;--faint:#6e717a;--line:#2d3036;--accent:#6b9dff;--exam:#fb923c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1100px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 14px 40px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+header h1{font-size:1.05rem;margin:0;flex:1;letter-spacing:-.01em}
+header h1 span{color:var(--muted);font-weight:500}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:.85rem;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.next{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.next .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:650}
+.next .room{font-size:2.3rem;font-weight:750;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+.next .what{font-weight:600}
+.next .when{color:var(--muted);font-size:.92rem}
+.next .main{flex:1;min-width:200px}
+.next.exam .what{color:var(--exam)}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.nav h2{flex:1;margin:0;font-size:.98rem;font-weight:650}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;height:36px;min-width:36px;font:inherit;font-size:.9rem;cursor:pointer;padding:0 10px}
+.nav button:disabled{opacity:.35;cursor:default}
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.day{min-width:0}
+.day h3{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650;display:flex;gap:6px;align-items:baseline}
+.day h3 b{font-size:1.05rem;color:var(--text);letter-spacing:0}
+.day.today h3,.day.today h3 b{color:var(--accent)}
+.day .empty{color:var(--faint);font-size:.85rem;padding:10px 2px}
+.c{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--hue,var(--accent));border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.c .tm{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:6px}
+.c .tm .k{font-weight:700;color:var(--hue);text-transform:uppercase;letter-spacing:.04em;font-size:.68rem}
+.c .t{font-weight:600;font-size:.92rem;margin:2px 0;overflow-wrap:anywhere}
+.c .r{font-size:.86rem;font-weight:650;font-variant-numeric:tabular-nums}
+.c.exam{border-color:var(--exam);border-left-color:var(--exam);background:color-mix(in srgb,var(--exam) 8%,var(--card))}
+.c.exam .t{color:var(--exam)}
+.c.off{opacity:.5}.c.off .t{text-decoration:line-through}
+.c.now{box-shadow:0 0 0 2px var(--accent)}
+.c.past{opacity:.55}
+.foot{margin-top:22px;color:var(--faint);font-size:.8rem;line-height:1.5}
+.foot a{color:inherit}
+.err{color:var(--exam)}
+@media (max-width:760px){
+  .week{grid-template-columns:1fr;gap:14px}
+  .next .room{font-size:2rem}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Emploi du temps <span>· LDD1 MPSI</span></h1>
+    <div class="seg" role="group" aria-label="Groupe">
+      <button data-g="1">Gr. 1</button><button data-g="2">Gr. 2</button>
+    </div>
+  </header>
+  <section id="next"></section>
+  <div class="nav">
+    <button id="prev" aria-label="Semaine précédente">‹</button>
+    <h2 id="wk"></h2>
+    <button id="today">Aujourd'hui</button>
+    <button id="nextw" aria-label="Semaine suivante">›</button>
+  </div>
+  <div class="week" id="week"></div>
+  <p class="foot" id="foot"></p>
+</main>
+<script>
+const DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
+const MON=["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
+const EXAM=/^(EEF?|DS|ETP|TEST FINAL)\b/i;
+const SUBJ=[[/analyse/i,"#2f6fdb"],[/alg[eè]bre/i,"#7c3aed"],[/prog/i,"#059669"],[/optique/i,"#d97706"],
+  [/physique g/i,"#dc2626"],[/outils|ompp/i,"#0891b2"],[/interaction/i,"#db2777"],[/anglais/i,"#65a30d"]];
+let data=null,group=localStorage.getItem("g")||"1",monday=null;
+
+const pad=n=>String(n).padStart(2,"0");
+const hm=d=>`${d.getHours()}h${pad(d.getMinutes())}`;
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const mondayOf=d=>{const m=new Date(d);m.setHours(0,0,0,0);m.setDate(m.getDate()-((m.getDay()+6)%7));return m};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// Times in the sheet are Paris local time; show them as written.
+function parisNow(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+  const g=t=>p.find(x=>x.type===t).value;return new Date(`${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`)}
+function kind(t){if(EXAM.test(t))return"Examen";if(/^amphi/i.test(t))return"Amphi";if(/^TD/i.test(t))return"TD";if(/^TP/i.test(t))return"TP";return""}
+function hue(t){for(const[re,c]of SUBJ)if(re.test(t))return c;return"#6b7280"}
+function classes(){return(data.groups[group]||[]).map(c=>({...c,S:new Date(c.s),E:new Date(c.e)}))}
+
+function renderNext(list,now){
+  const el=document.getElementById("next");
+  const cur=list.find(c=>!c.x&&c.S<=now&&c.E>now);
+  const nx=cur||list.find(c=>!c.x&&c.S>now);
+  if(!nx){el.innerHTML="";return}
+  const mins=Math.round((nx.S-now)/60000);
+  let when;
+  if(cur)when=`En cours · jusqu'à ${hm(nx.E)}`;
+  else if(mins<60)when=`Dans ${mins} min · ${hm(nx.S)}–${hm(nx.E)}`;
+  else{const sameDay=iso(nx.S)===iso(now),tom=new Date(now);tom.setDate(tom.getDate()+1);
+    const d=sameDay?"Aujourd'hui":iso(nx.S)===iso(tom)?"Demain":`${DAYS[(nx.S.getDay()+6)%7]} ${nx.S.getDate()} ${MON[nx.S.getMonth()]}`;
+    when=`${d} · ${hm(nx.S)}–${hm(nx.E)}`}
+  el.innerHTML=`<div class="next${EXAM.test(nx.t)?" exam":""}"><div class="main">
+    <div class="lbl">${cur?"Maintenant":"Prochain cours"}</div>
+    <div class="what">${esc(nx.t)}</div><div class="when">${when}</div></div>
+    <div class="room">${esc(nx.r||"—")}</div></div>`;
+}
+
+function render(){
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===group));
+  const now=parisNow(),list=classes();
+  renderNext(list,now);
+  const fri=new Date(monday);fri.setDate(fri.getDate()+4);
+  document.getElementById("wk").textContent=`${monday.getDate()} ${MON[monday.getMonth()]} – ${fri.getDate()} ${MON[fri.getMonth()]} ${fri.getFullYear()}`;
+  let html="";
+  for(let i=0;i<5;i++){
+    const d=new Date(monday);d.setDate(d.getDate()+i);const key=iso(d);
+    const today=key===iso(now);
+    const day=list.filter(c=>iso(c.S)===key).sort((a,b)=>a.S-b.S);
+    html+=`<div class="day${today?" today":""}"><h3>${DAYS[i]} <b>${d.getDate()}</b></h3>`;
+    if(!day.length)html+=`<div class="empty">Rien</div>`;
+    for(const c of day){
+      const ex=EXAM.test(c.t),k=kind(c.t);
+      const cls=["c",ex&&"exam",c.x&&"off",!c.x&&c.S<=now&&c.E>now&&"now",c.E<=now&&"past"].filter(Boolean).join(" ");
+      html+=`<div class="${cls}" style="--hue:${ex?"var(--exam)":hue(c.t)}">
+        <div class="tm"><span>${hm(c.S)}–${hm(c.E)}</span><span class="k">${k}</span></div>
+        <div class="t">${esc(c.t)}</div>${c.r?`<div class="r">${esc(c.r)}</div>`:""}</div>`;
+    }
+    html+="</div>";
+  }
+  document.getElementById("week").innerHTML=html;
+  const all=list.map(c=>c.S);
+  document.getElementById("prev").disabled=!all.some(s=>s<monday);
+  const nextMon=new Date(monday);nextMon.setDate(nextMon.getDate()+7);
+  document.getElementById("nextw").disabled=!all.some(s=>s>=nextMon);
+}
+
+function go(by){monday.setDate(monday.getDate()+7*by);render()}
+document.getElementById("prev").onclick=()=>go(-1);
+document.getElementById("nextw").onclick=()=>go(1);
+document.getElementById("today").onclick=()=>{monday=startWeek();render()};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{group=b.dataset.g;localStorage.setItem("g",group);render()});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")go(-1);if(e.key==="ArrowRight")go(1)});
+let x0=null;document.addEventListener("touchstart",e=>{x0=e.touches[0].clientX},{passive:true});
+document.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>70)go(dx<0?1:-1);x0=null},{passive:true});
+// On weekends, open on the coming week.
+function startWeek(){const n=parisNow();const m=mondayOf(n);if(n.getDay()===6||n.getDay()===0)m.setDate(m.getDate()+7);return m}
+
+fetch("data.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{
+  data=j;monday=startWeek();render();setInterval(render,60000);
+  const u=new Date(j.updated);
+  document.getElementById("foot").innerHTML=`Source : le semainier officiel de l'université (Paris-Saclay), relu toutes les heures. Dernière mise à jour : ${u.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}.<br>En cas de doute, le fichier officiel fait foi.`;
+}).catch(e=>{document.getElementById("foot").innerHTML=`<span class="err">Impossible de charger l'emploi du temps (${esc(e.message)}).</span>`});
+</script>
+</body>
+</html>
