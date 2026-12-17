@@ -153,11 +153,20 @@ function render(){
   document.getElementById("nextw").disabled=!all.some(s=>s>=nextMon);
 }
 
-function go(by){monday.setDate(monday.getDate()+7*by);render()}
+// Anonymous usage counts (Deep Thought /edt): no IP kept; a fresh random id every day.
+const HIT="https://db.worddesign.today/edt/hit";
+function vid(){const d=iso(new Date());let o={};try{o=JSON.parse(localStorage.getItem("v")||"{}")}catch(e){}
+  if(o.d!==d){o={d,v:Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,8)};localStorage.setItem("v",JSON.stringify(o))}return o.v}
+function hit(k){try{const ref=document.referrer?new URL(document.referrer).hostname:"";
+  fetch(HIT,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},
+    body:JSON.stringify({k,v:vid(),g:group,w:monday?iso(monday):"",r:k==="open"?ref:"",
+      pwa:matchMedia("(display-mode: standalone)").matches||navigator.standalone===true})})}catch(e){}}
+let weekTimer=null;
+function go(by){monday.setDate(monday.getDate()+7*by);render();clearTimeout(weekTimer);weekTimer=setTimeout(()=>hit("week"),1500)}
 document.getElementById("prev").onclick=()=>go(-1);
 document.getElementById("nextw").onclick=()=>go(1);
-document.getElementById("today").onclick=()=>{monday=startWeek();render()};
-document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{group=b.dataset.g;localStorage.setItem("g",group);render()});
+document.getElementById("today").onclick=()=>{monday=startWeek();render();hit("today")};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{if(group===b.dataset.g)return;group=b.dataset.g;localStorage.setItem("g",group);render();hit("group")});
 document.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")go(-1);if(e.key==="ArrowRight")go(1)});
 let x0=null;document.addEventListener("touchstart",e=>{x0=e.touches[0].clientX},{passive:true});
 document.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>70)go(dx<0?1:-1);x0=null},{passive:true});
@@ -165,7 +174,7 @@ document.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTo
 function startWeek(){const n=parisNow();const m=mondayOf(n);if(n.getDay()===6||n.getDay()===0)m.setDate(m.getDate()+7);return m}
 
 fetch("data.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{
-  data=j;monday=startWeek();render();setInterval(render,60000);
+  data=j;monday=startWeek();render();setInterval(render,60000);hit("open");
   const u=new Date(j.updated);
   document.getElementById("foot").innerHTML=`Source : le semainier officiel de l'université (Paris-Saclay), relu toutes les heures. Dernière mise à jour : ${u.toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}.<br>En cas de doute, le fichier officiel fait foi.`;
 }).catch(e=>{document.getElementById("foot").innerHTML=`<span class="err">Impossible de charger l'emploi du temps (${esc(e.message)}).</span>`});
