@@ -14,6 +14,7 @@ on 4 GB of RAM, so a new library would sit in memory for one small parse an hour
 
 from __future__ import annotations
 
+import colorsys
 import io
 import re
 import zipfile
@@ -46,6 +47,7 @@ class Class:
     title: str
     room: str | None  # None when neither the cell nor the slot's header names one
     cancelled: bool
+    fill: str | None = None  # the cell's background colour in the sheet, "#RRGGBB"
 
     @property
     def key(self) -> str:
@@ -66,8 +68,55 @@ def _col_index(ref: str) -> tuple[int, int]:
     return col, int(m.group(2))
 
 
-def _read_sheet(xlsx: bytes, sheet_name: str) -> tuple[dict, list]:
-    """Returns ({(col, row): value}, [(first_col, first_row, last_col, last_row), ...])."""
+# Excel's legacy palette, for colours given as {indexed: n} (only the first 8 occur here;
+# 8-15 repeat them).
+INDEXED = ["000000", "FFFFFF", "FF0000", "00FF00", "0000FF", "FFFF00", "FF00FF", "00FFFF"]
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+def _tint(hex6: str, tint: float) -> str:
+    """Excel's tint: lighten (tint > 0) or darken (tint < 0) in HLS lightness."""
+    r, g, b = (int(hex6[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    l = l * (1 + tint) if tint < 0 else l * (1 - tint) + tint
+    return "".join(f"{round(x * 255):02X}" for x in colorsys.hls_to_rgb(h, l, s))
+
+
+def _fills(z: zipfile.ZipFile) -> list[str | None]:
+    """Style index (a cell's s="n") -> its solid fill colour as "#RRGGBB", or None."""
+    if "xl/styles.xml" not in z.namelist():
+        return []
+    theme = []
+    if "xl/theme/theme1.xml" in z.namelist():
+        scheme = ET.fromstring(z.read("xl/theme/theme1.xml")).find(f".//{A}clrScheme")
+        for el in scheme:
+            c = el[0]
+            theme.append(c.get("val") if c.tag == f"{A}srgbClr" else c.get("lastClr", "000000"))
+        if len(theme) >= 4:  # theme index 0/1 are lt1/dk1, stored as dk1, lt1
+            theme[0], theme[1], theme[2], theme[3] = theme[1], theme[0], theme[3], theme[2]
+    styles = ET.fromstring(z.read("xl/styles.xml"))
+    fills = []
+    for f in styles.find("m:fills", NS):
+        p = f.find("m:patternFill", NS)
+        c = p.find("m:fgColor", NS) if p is not None and p.get("patternType") == "solid" else None
+        hex6 = None
+        if c is not None:
+            if c.get("rgb"):
+                hex6 = c.get("rgb")[-6:]
+            elif c.get("indexed") and int(c.get("indexed")) < 64:
+                hex6 = INDEXED[int(c.get("indexed")) % 8]
+            elif c.get("theme") and int(c.get("theme")) < len(theme):
+                hex6 = theme[int(c.get("theme"))]
+            if hex6 and c.get("tint"):
+                hex6 = _tint(hex6, float(c.get("tint")))
+        fills.append("#" + hex6.upper() if hex6 else None)
+    xfs = styles.find("m:cellXfs", NS)
+    return [fills[int(x.get("fillId", 0))] if xfs is not None else None for x in xfs]
+
+
+def _read_sheet(xlsx: bytes, sheet_name: str) -> tuple[dict, list, dict]:
+    """Returns ({(col, row): value}, [(first_col, first_row, last_col, last_row), ...],
+    {(col, row): "#RRGGBB"} for cells with a solid fill)."""
     with zipfile.ZipFile(io.BytesIO(xlsx)) as z:
         shared = []
         if "xl/sharedStrings.xml" in z.namelist():
@@ -81,6 +130,13 @@ def _read_sheet(xlsx: bytes, sheet_name: str) -> tuple[dict, list]:
         target = next(r.get("Target") for r in rels.findall("rel:Relationship", NS)
                       if r.get("Id") == names[sheet_name])
         sheet = ET.fromstring(z.read("xl/" + target.lstrip("/").removeprefix("xl/")))
+        style_fills = _fills(z)
+
+    fills = {}
+    for c in sheet.iter(f"{{{NS['m']}}}c"):
+        s = int(c.get("s", 0))
+        if s < len(style_fills) and style_fills[s]:
+            fills[_col_index(c.get("r"))] = style_fills[s]
 
     cells = {}
     for c in sheet.iter(f"{{{NS['m']}}}c"):
@@ -101,7 +157,7 @@ def _read_sheet(xlsx: bytes, sheet_name: str) -> tuple[dict, list]:
     for mc in sheet.iter(f"{{{NS['m']}}}mergeCell"):
         a, b = mc.get("ref").split(":")
         merges.append((*_col_index(a), *_col_index(b)))
-    return cells, merges
+    return cells, merges, fills
 
 
 def _hm(h: str, m: str | None) -> time:
@@ -148,7 +204,7 @@ def parse_cell(text: str) -> tuple[str, str | None, time | None, time | None]:
 
 
 def parse(xlsx: bytes, sheet_name: str) -> list[Class]:
-    cells, merges = _read_sheet(xlsx, sheet_name)
+    cells, merges, fills = _read_sheet(xlsx, sheet_name)
 
     room_row = next((r for (c, r), v in cells.items()
                      if c == 1 and isinstance(v, str) and v.startswith("Bâtiment")), None)
@@ -194,5 +250,6 @@ def parse(xlsx: bytes, sheet_name: str) -> list[Class]:
                 title=title,
                 room=room or default_room,
                 cancelled=bool(CANCELLED.match(text)),
+                fill=fills.get((col, row)),
             ))
     return sorted(classes, key=lambda k: k.start)

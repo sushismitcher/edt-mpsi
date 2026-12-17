@@ -46,6 +46,14 @@ header h1 span{color:var(--muted);font-weight:500}
 .c.exam .t{color:var(--exam)}
 .c.off{opacity:.5}.c.off .t{text-decoration:line-through}
 .c.now{box-shadow:0 0 0 2px var(--accent)}
+/* Cards carrying the spreadsheet's own cell colour */
+.c.sheet{background:var(--fill);border-color:rgba(0,0,0,.12);border-left-width:1px;color:var(--ink)}
+.c.sheet .tm,.c.sheet .tm .k{color:var(--ink);opacity:.75}
+.c.sheet .t{color:var(--ink)}
+.c.sheet.now{box-shadow:0 0 0 2px var(--accent)}
+.next.sheet{background:var(--fill);color:var(--ink);border-color:rgba(0,0,0,.12)}
+.next.sheet .lbl,.next.sheet .when{color:var(--ink);opacity:.75}
+.next.sheet .what{color:var(--ink)}
 .c.past{opacity:.55}
 .foot{margin-top:22px;color:var(--faint);font-size:.8rem;line-height:1.5}
 .foot a{color:inherit}
@@ -92,6 +100,10 @@ function parisNow(){const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Pa
   const g=t=>p.find(x=>x.type===t).value;return new Date(`${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}`)}
 function kind(t){if(EXAM.test(t))return"Examen";if(/^amphi/i.test(t))return"Amphi";if(/^TD/i.test(t))return"TD";if(/^TP/i.test(t))return"TP";return""}
 function hue(t){for(const[re,c]of SUBJ)if(re.test(t))return c;return"#6b7280"}
+// Black or white text, whichever reads better on the sheet colour.
+function ink(hex){const n=parseInt(hex.slice(1),16),l=[16,8,0].map(s=>{const c=((n>>s)&255)/255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4});
+  return .2126*l[0]+.7152*l[1]+.0722*l[2]>.22?"#111":"#fff"}
+const sheetStyle=c=>c.f?` style="--fill:${c.f};--ink:${ink(c.f)}"`:"";
 function classes(){return(data.groups[group]||[]).map(c=>({...c,S:new Date(c.s),E:new Date(c.e)}))}
 
 function renderNext(list,now){
@@ -106,7 +118,7 @@ function renderNext(list,now){
   else{const sameDay=iso(nx.S)===iso(now),tom=new Date(now);tom.setDate(tom.getDate()+1);
     const d=sameDay?"Aujourd'hui":iso(nx.S)===iso(tom)?"Demain":`${DAYS[(nx.S.getDay()+6)%7]} ${nx.S.getDate()} ${MON[nx.S.getMonth()]}`;
     when=`${d} · ${hm(nx.S)}–${hm(nx.E)}`}
-  el.innerHTML=`<div class="next${EXAM.test(nx.t)?" exam":""}"><div class="main">
+  el.innerHTML=`<div class="next${nx.f?" sheet":EXAM.test(nx.t)?" exam":""}"${sheetStyle(nx)}><div class="main">
     <div class="lbl">${cur?"Maintenant":"Prochain cours"}</div>
     <div class="what">${esc(nx.t)}</div><div class="when">${when}</div></div>
     <div class="room">${esc(nx.r||"—")}</div></div>`;
@@ -127,8 +139,8 @@ function render(){
     if(!day.length)html+=`<div class="empty">Rien</div>`;
     for(const c of day){
       const ex=EXAM.test(c.t),k=kind(c.t);
-      const cls=["c",ex&&"exam",c.x&&"off",!c.x&&c.S<=now&&c.E>now&&"now",c.E<=now&&"past"].filter(Boolean).join(" ");
-      html+=`<div class="${cls}" style="--hue:${ex?"var(--exam)":hue(c.t)}">
+      const cls=["c",c.f?"sheet":ex&&"exam",c.x&&"off",!c.x&&c.S<=now&&c.E>now&&"now",c.E<=now&&"past"].filter(Boolean).join(" ");
+      html+=`<div class="${cls}"${c.f?sheetStyle(c):` style="--hue:${ex?"var(--exam)":hue(c.t)}"`}>
         <div class="tm"><span>${hm(c.S)}–${hm(c.E)}</span><span class="k">${k}</span></div>
         <div class="t">${esc(c.t)}</div>${c.r?`<div class="r">${esc(c.r)}</div>`:""}</div>`;
     }

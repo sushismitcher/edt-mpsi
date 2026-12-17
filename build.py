@@ -46,7 +46,7 @@ for key, want in GROUPS.items():
                 continue
             seen[(c.start, c.title)] = {
                 "s": c.start.isoformat(timespec="minutes"), "e": c.end.isoformat(timespec="minutes"),
-                "t": c.title, "r": c.room, "x": c.cancelled}
+                "t": c.title, "r": c.room, "x": c.cancelled, "f": c.fill}
     out["groups"][key] = [seen[k] for k in sorted(seen)]
 os.makedirs("site", exist_ok=True)
 with open("site/data.json", "w") as f:
