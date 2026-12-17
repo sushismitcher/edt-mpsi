@@ -134,6 +134,8 @@ def parse_cell(text: str) -> tuple[str, str | None, time | None, time | None]:
     for line in text.split("\n"):
         if room_lines and line.strip().lower().startswith("et "):
             room_lines.append(line)  # "337-2\net 336-H6": a second room for the same exam
+        elif room_lines and re.fullmatch(r"\s*\d{3}[A-Z]?\s?-\s?\S+\s*", line):
+            room_lines.append("et " + line)  # "337-2\n337-3": rooms one per line
         elif not room_lines and (m := ROOM.search(line)):
             title_lines.append(line[:m.start()])
             room_lines.append(m.group(0))
